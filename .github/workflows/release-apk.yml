@@ -1,0 +1,118 @@
+name: Build & Publish Release APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests & build Release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon --console=plain
+
+      - name: Align and sign Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -d "$SDK_ROOT/build-tools/35.0.0" ]; then
+            BUILD_TOOLS="$SDK_ROOT/build-tools/35.0.0"
+          else
+            BUILD_TOOLS="$(ls -d "$SDK_ROOT/build-tools"/* | sort -V | tail -n 1)"
+          fi
+          echo "Using build-tools: $BUILD_TOOLS"
+
+          UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="app/build/outputs/apk/release/app-release-aligned.apk"
+          APK_NAME="Espresso-Professor-build-${GITHUB_RUN_NUMBER}-release.apk"
+          SIGNED_APK="app/build/outputs/apk/release/${APK_NAME}"
+
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > release.jks
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks release.jks \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass "pass:$KEYSTORE_PASSWORD" \
+              --key-pass "pass:$KEY_PASSWORD" \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out "$SIGNED_APK" \
+              "$ALIGNED_APK"
+            rm -f release.jks
+            SIGNING_NOTE="Signiert mit konfiguriertem Release-Keystore."
+          else
+            keytool -genkeypair -v \
+              -keystore temp-release.jks \
+              -alias espresso \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass espresso123 \
+              -keypass espresso123 \
+              -dname "CN=Espresso Professor,O=Espresso Professor,C=DE"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks temp-release.jks \
+              --ks-key-alias espresso \
+              --ks-pass pass:espresso123 \
+              --key-pass pass:espresso123 \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out "$SIGNED_APK" \
+              "$ALIGNED_APK"
+            rm -f temp-release.jks
+            SIGNING_NOTE="Hinweis: Direkt installierbare Release-APK (temporärer Workflow-Key). Für nahtlose In-Place-Updates später können KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS und KEY_PASSWORD als GitHub Repository Secrets hinterlegt werden."
+          fi
+
+          "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED_APK"
+          ls -lh "$SIGNED_APK"
+
+          echo "APK_PATH=$SIGNED_APK" >> "$GITHUB_ENV"
+          echo "SIGNING_NOTE=$SIGNING_NOTE" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s\n' \
+            "Direkt installierbare Android-APK für das Google Pixel 11 Pro (Release-Build)." \
+            "" \
+            "### Highlights" \
+            "- **10-Sekunden Delta-Logging (Zero-Keyboard)** für die Sage Barista Pro" \
+            "- **Smarte Dial-In Regel-Engine** inkl. Channeling-Schutz & Inner-Burr-Grenzen" \
+            "- **Bohnen-Tresor & Wiederkauf-Modus** mit God-Shot-Vorbelegung" \
+            "- **Lokale 1080px WebP-Fotos** + optionaler Gemini Vision Etiketten-Scan" \
+            "- **1-Klick-ZIP-Backup & Restore** (100 % lokal, offline-first)" \
+            "- **Material 3 Expressive** im Espresso-OLED-Darkmode" \
+            "" \
+            "> ${SIGNING_NOTE}" > release_notes.md
+
+          gh release create "build-${GITHUB_RUN_NUMBER}" "$APK_PATH" \
+            --title "Espresso Professor (Build ${GITHUB_RUN_NUMBER})" \
+            --notes-file release_notes.md
