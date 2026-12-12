@@ -1,6 +1,7 @@
 package com.espressoprofessor.app.network
 
 import com.espressoprofessor.app.data.local.entity.RoastLevel
+import com.espressoprofessor.app.data.preferences.AppSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -51,30 +52,13 @@ class GeminiLabelScanner(
             return@withContext ScanOutcome.MissingApiKey
         }
 
-        val cleanModel = model.trim().ifBlank { "gemini-2.5-flash" }
+        val cleanModel = model.trim().ifBlank { AppSettings.DEFAULT_GEMINI_MODEL }
         val base64Image = Base64.getEncoder().encodeToString(imageBytes)
-
-        val requestPayload = GeminiGenerateContentRequest(
-            contents = listOf(
-                GeminiContent(
-                    parts = listOf(
-                        GeminiPart(text = EXTRACTION_PROMPT),
-                        GeminiPart(
-                            inlineData = GeminiInlineData(
-                                mimeType = mimeType,
-                                data = base64Image
-                            )
-                        )
-                    )
-                )
-            ),
-            generationConfig = GeminiGenerationConfig(
-                responseMimeType = "application/json",
-                temperature = 0.1
-            )
+        val requestJson = buildRequestJson(
+            base64Image = base64Image,
+            mimeType = mimeType,
+            model = cleanModel
         )
-
-        val requestJson = json.encodeToString(requestPayload)
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent"
 
         val request = Request.Builder()
@@ -110,9 +94,13 @@ class GeminiLabelScanner(
     }
 
     companion object {
-        private val json = Json {
+        private val responseJson = Json {
             ignoreUnknownKeys = true
             isLenient = true
+        }
+
+        private val requestJsonFormat = Json {
+            encodeDefaults = false
         }
 
         private const val EXTRACTION_PROMPT = """
@@ -130,13 +118,50 @@ Regeln:
 - Bei roastDate nur das ISO-Format YYYY-MM-DD (kein Mindesthaltbarkeitsdatum, falls eindeutig als MHD/Best Before gekennzeichnet).
 """
 
+        internal fun buildRequestJson(
+            base64Image: String,
+            mimeType: String,
+            model: String
+        ): String {
+            val isGemini4 = model.trim().startsWith("gemini-4", ignoreCase = true)
+            val requestPayload = GeminiGenerateContentRequest(
+                contents = listOf(
+                    GeminiContent(
+                        parts = listOf(
+                            GeminiPart(text = EXTRACTION_PROMPT),
+                            GeminiPart(
+                                inlineData = GeminiInlineData(
+                                    mimeType = mimeType,
+                                    data = base64Image
+                                )
+                            )
+                        )
+                    )
+                ),
+                generationConfig = GeminiGenerationConfig(
+                    responseMimeType = "application/json",
+                    thinkingConfig = if (isGemini4) {
+                        GeminiThinkingConfig(thinkingLevel = "LOW")
+                    } else {
+                        null
+                    }
+                )
+            )
+            return requestJsonFormat.encodeToString(requestPayload)
+        }
+
         fun parseGeminiResponse(rawResponseJson: String): ScannedBeanLabel {
-            val envelope = json.decodeFromString<GeminiGenerateContentResponse>(rawResponseJson)
-            val candidateText = envelope.candidates
+            val envelope = responseJson.decodeFromString<GeminiGenerateContentResponse>(rawResponseJson)
+            val parts = envelope.candidates
                 .firstOrNull()
                 ?.content
                 ?.parts
-                ?.firstNotNullOfOrNull { it.text?.takeIf { t -> t.isNotBlank() } }
+                .orEmpty()
+
+            val candidateText = parts
+                .firstOrNull { it.thought != true && !it.text.isNullOrBlank() }
+                ?.text
+                ?: parts.lastOrNull { !it.text.isNullOrBlank() }?.text
                 ?: throw IllegalArgumentException("Keine Antwort-Kandidaten von Gemini erhalten.")
 
             return parseScannedLabelJson(candidateText)
@@ -144,7 +169,7 @@ Regeln:
 
         fun parseScannedLabelJson(rawLabelJson: String): ScannedBeanLabel {
             val cleaned = stripMarkdownFences(rawLabelJson)
-            val dto = json.decodeFromString<GeminiLabelDto>(cleaned)
+            val dto = responseJson.decodeFromString<GeminiLabelDto>(cleaned)
             return ScannedBeanLabel(
                 roaster = dto.roaster?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", true) },
                 name = dto.name?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", true) },
@@ -190,7 +215,7 @@ Regeln:
         private fun extractErrorMessage(rawBody: String): String? {
             if (rawBody.isBlank()) return null
             return runCatching {
-                json.decodeFromString<GeminiErrorEnvelope>(rawBody).error?.message
+                responseJson.decodeFromString<GeminiErrorEnvelope>(rawBody).error?.message
             }.getOrNull()
         }
     }
@@ -224,7 +249,12 @@ private data class GeminiInlineData(
 @Serializable
 private data class GeminiGenerationConfig(
     val responseMimeType: String,
-    val temperature: Double
+    val thinkingConfig: GeminiThinkingConfig? = null
+)
+
+@Serializable
+private data class GeminiThinkingConfig(
+    val thinkingLevel: String
 )
 
 @Serializable
@@ -244,7 +274,8 @@ private data class GeminiResponseContent(
 
 @Serializable
 private data class GeminiResponsePart(
-    val text: String? = null
+    val text: String? = null,
+    val thought: Boolean? = null
 )
 
 @Serializable

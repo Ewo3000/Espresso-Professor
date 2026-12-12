@@ -5,17 +5,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -26,8 +20,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.espressoprofessor.app.data.preferences.AppSettings
 import com.espressoprofessor.app.di.AppContainer
 import com.espressoprofessor.app.di.simpleViewModelFactory
+import com.espressoprofessor.app.ui.components.FloatingBottomNavBar
+import com.espressoprofessor.app.ui.components.FloatingNavItem
 import com.espressoprofessor.app.ui.screens.beandetail.BeanDetailScreen
 import com.espressoprofessor.app.ui.screens.beandetail.BeanDetailViewModel
 import com.espressoprofessor.app.ui.screens.beaneditor.BeanEditorScreen
@@ -73,51 +70,39 @@ fun EspressoNavGraph(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
-    val showBottomBar = TopLevelTab.entries.any { tab ->
+    val selectedTab = TopLevelTab.entries.firstOrNull { tab ->
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
     }
 
     val appSettings by container.settingsDataStore.settings.collectAsStateWithLifecycle(
-        initialValue = com.espressoprofessor.app.data.preferences.AppSettings()
+        initialValue = AppSettings()
     )
+
+    val navItems = TopLevelTab.entries.map { tab ->
+        FloatingNavItem(
+            route = tab.route,
+            label = tab.label,
+            icon = tab.icon
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (showBottomBar) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 0.dp
-                ) {
-                    TopLevelTab.entries.forEach { tab ->
-                        val selected = currentDestination?.hierarchy?.any {
-                            it.route == tab.route
-                        } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(imageVector = tab.icon, contentDescription = tab.label)
-                            },
-                            label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
+            if (selectedTab != null) {
+                FloatingBottomNavBar(
+                    items = navItems,
+                    selectedRoute = selectedTab.route,
+                    onSelect = { item ->
+                        navController.navigate(item.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
-                }
+                )
             }
         }
     ) { scaffoldPadding ->

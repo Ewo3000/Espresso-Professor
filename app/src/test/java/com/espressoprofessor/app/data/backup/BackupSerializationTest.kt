@@ -53,7 +53,7 @@ class BackupSerializationTest {
             ),
             settings = SettingsBackupDto(
                 themeMode = "DARK",
-                geminiModel = "gemini-2.5-flash",
+                geminiModel = "gemini-4-hydrogen",
                 defaultInnerBurr = 6,
                 reactivatedBeanIds = listOf(1L)
             )

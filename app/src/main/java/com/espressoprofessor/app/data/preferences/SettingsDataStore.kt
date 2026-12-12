@@ -28,7 +28,7 @@ data class AppSettings(
     val reactivatedBeanIds: Set<Long> = emptySet()
 ) {
     companion object {
-        const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+        const val DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
         const val DEFAULT_INNER_BURR = 6
     }
 }

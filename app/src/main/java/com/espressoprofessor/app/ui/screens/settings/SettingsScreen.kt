@@ -211,7 +211,7 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            val modelPresets = listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite")
+            val modelPresets = listOf("gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -228,6 +228,11 @@ fun SettingsScreen(
                     )
                 }
             }
+            Text(
+                text = "Empfohlen: gemini-4-hydrogen (schnell & effizient) oder gemini-4-neon (höchste Präzision).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         // 1-Click Backup & Restore
