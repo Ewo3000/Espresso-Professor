@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,17 +54,21 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.espressoprofessor.app.BuildConfig
 import com.espressoprofessor.app.data.local.entity.ThemeMode
 import com.espressoprofessor.app.data.preferences.AppSettings
 import com.espressoprofessor.app.domain.engine.DialInRuleEngine
+import com.espressoprofessor.app.network.AppUpdateManager
 import com.espressoprofessor.app.ui.components.CompactStepperRow
 import com.espressoprofessor.app.ui.components.SegmentedPillRow
+import com.espressoprofessor.app.ui.components.UpdateAvailableDialog
 import java.time.LocalDate
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    appUpdateManager: AppUpdateManager,
     contentPadding: PaddingValues
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -316,6 +322,101 @@ fun SettingsScreen(
             }
         }
 
+        // App-Updates (GitHub Releases)
+        SettingsSectionCard(title = "App-Updates (GitHub Releases)") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Installierte Version",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
+                ) {
+                    Text(
+                        text = "Beim Start automatisch prüfen",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Prüft still im Hintergrund auf neue GitHub-Releases.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.autoUpdateCheckEnabled,
+                    onCheckedChange = viewModel::setAutoUpdateCheckEnabled
+                )
+            }
+
+            OutlinedButton(
+                onClick = viewModel::checkForUpdatesManually,
+                enabled = !uiState.isCheckingUpdate,
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                if (uiState.isCheckingUpdate) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Suche nach Updates…")
+                } else {
+                    Icon(imageVector = Icons.Rounded.SystemUpdate, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Nach Updates suchen", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            uiState.updateMessage?.let { msg ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (uiState.updateMessageIsError) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    }
+                ) {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (uiState.updateMessageIsError) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp)
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
     }
 
@@ -346,6 +447,16 @@ fun SettingsScreen(
                     Text("Abbrechen")
                 }
             }
+        )
+    }
+
+    uiState.availableUpdate?.let { release ->
+        UpdateAvailableDialog(
+            release = release,
+            appUpdateManager = appUpdateManager,
+            showSkipButton = false,
+            onDismiss = viewModel::clearAvailableUpdate,
+            onSkipVersion = viewModel::dismissUpdateTag
         )
     }
 }

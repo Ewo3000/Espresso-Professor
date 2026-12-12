@@ -8,6 +8,7 @@ import com.espressoprofessor.app.data.local.EspressoDatabase
 import com.espressoprofessor.app.data.preferences.SettingsDataStore
 import com.espressoprofessor.app.data.repository.EspressoRepository
 import com.espressoprofessor.app.data.storage.ImageStorageManager
+import com.espressoprofessor.app.network.AppUpdateManager
 import com.espressoprofessor.app.network.GeminiLabelScanner
 
 class AppContainer(context: Context) {
@@ -45,6 +46,10 @@ class AppContainer(context: Context) {
 
     val geminiLabelScanner: GeminiLabelScanner by lazy {
         GeminiLabelScanner()
+    }
+
+    val appUpdateManager: AppUpdateManager by lazy {
+        AppUpdateManager(appContext)
     }
 }
 

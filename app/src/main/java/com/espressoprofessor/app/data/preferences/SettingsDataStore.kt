@@ -3,6 +3,7 @@ package com.espressoprofessor.app.data.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -25,7 +26,9 @@ data class AppSettings(
     val geminiApiKey: String = "",
     val geminiModel: String = DEFAULT_GEMINI_MODEL,
     val defaultInnerBurr: Int = DEFAULT_INNER_BURR,
-    val reactivatedBeanIds: Set<Long> = emptySet()
+    val reactivatedBeanIds: Set<Long> = emptySet(),
+    val autoUpdateCheckEnabled: Boolean = true,
+    val dismissedUpdateTag: String = ""
 ) {
     companion object {
         const val DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
@@ -43,6 +46,8 @@ class SettingsDataStore(context: Context) {
         val GEMINI_MODEL = stringPreferencesKey("gemini_model")
         val DEFAULT_INNER_BURR = intPreferencesKey("default_inner_burr")
         val REACTIVATED_BEAN_IDS = stringSetPreferencesKey("reactivated_bean_ids")
+        val AUTO_UPDATE_CHECK = booleanPreferencesKey("auto_update_check")
+        val DISMISSED_UPDATE_TAG = stringPreferencesKey("dismissed_update_tag")
     }
 
     val settings: Flow<AppSettings> = dataStore.data
@@ -67,13 +72,17 @@ class SettingsDataStore(context: Context) {
                 .orEmpty()
                 .mapNotNull { it.toLongOrNull() }
                 .toSet()
+            val autoUpdateCheckEnabled = prefs[Keys.AUTO_UPDATE_CHECK] ?: true
+            val dismissedUpdateTag = prefs[Keys.DISMISSED_UPDATE_TAG].orEmpty()
 
             AppSettings(
                 themeMode = themeMode,
                 geminiApiKey = apiKey,
                 geminiModel = model,
                 defaultInnerBurr = innerBurr,
-                reactivatedBeanIds = reactivatedIds
+                reactivatedBeanIds = reactivatedIds,
+                autoUpdateCheckEnabled = autoUpdateCheckEnabled,
+                dismissedUpdateTag = dismissedUpdateTag
             )
         }
 
@@ -101,6 +110,18 @@ class SettingsDataStore(context: Context) {
                 DialInRuleEngine.MIN_INNER_BURR,
                 DialInRuleEngine.MAX_INNER_BURR
             )
+        }
+    }
+
+    suspend fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.AUTO_UPDATE_CHECK] = enabled
+        }
+    }
+
+    suspend fun setDismissedUpdateTag(tag: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.DISMISSED_UPDATE_TAG] = tag.trim()
         }
     }
 

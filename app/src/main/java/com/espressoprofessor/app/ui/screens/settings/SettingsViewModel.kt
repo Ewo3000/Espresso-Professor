@@ -7,6 +7,9 @@ import com.espressoprofessor.app.data.backup.BackupManager
 import com.espressoprofessor.app.data.local.entity.ThemeMode
 import com.espressoprofessor.app.data.preferences.AppSettings
 import com.espressoprofessor.app.data.preferences.SettingsDataStore
+import com.espressoprofessor.app.network.AppReleaseInfo
+import com.espressoprofessor.app.network.AppUpdateManager
+import com.espressoprofessor.app.network.UpdateCheckResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,25 +22,36 @@ data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val isBackupBusy: Boolean = false,
     val statusMessage: String? = null,
-    val statusIsError: Boolean = false
+    val statusIsError: Boolean = false,
+    val isCheckingUpdate: Boolean = false,
+    val updateMessage: String? = null,
+    val updateMessageIsError: Boolean = false,
+    val availableUpdate: AppReleaseInfo? = null
 )
 
 class SettingsViewModel(
     private val settingsDataStore: SettingsDataStore,
-    private val backupManager: BackupManager
+    private val backupManager: BackupManager,
+    private val appUpdateManager: AppUpdateManager
 ) : ViewModel() {
 
     private val backupOperationState = MutableStateFlow(BackupOperationState())
+    private val updateCheckState = MutableStateFlow(UpdateUiState())
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsDataStore.settings,
-        backupOperationState
-    ) { appSettings, opState ->
+        backupOperationState,
+        updateCheckState
+    ) { appSettings, opState, updState ->
         SettingsUiState(
             settings = appSettings,
             isBackupBusy = opState.isBusy,
             statusMessage = opState.message,
-            statusIsError = opState.isError
+            statusIsError = opState.isError,
+            isCheckingUpdate = updState.isChecking,
+            updateMessage = updState.message,
+            updateMessageIsError = updState.isError,
+            availableUpdate = updState.availableUpdate
         )
     }.stateIn(
         scope = viewModelScope,
@@ -68,6 +82,54 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsDataStore.setGeminiModel(model)
         }
+    }
+
+    fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsDataStore.setAutoUpdateCheckEnabled(enabled)
+        }
+    }
+
+    fun checkForUpdatesManually() {
+        if (updateCheckState.value.isChecking) return
+        viewModelScope.launch {
+            updateCheckState.value = UpdateUiState(isChecking = true)
+            when (val result = appUpdateManager.checkForUpdate()) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    updateCheckState.value = UpdateUiState(
+                        isChecking = false,
+                        availableUpdate = result.release
+                    )
+                }
+
+                UpdateCheckResult.UpToDate -> {
+                    updateCheckState.value = UpdateUiState(
+                        isChecking = false,
+                        message = "Du nutzt bereits die aktuellste Version.",
+                        isError = false
+                    )
+                }
+
+                is UpdateCheckResult.Error -> {
+                    updateCheckState.value = UpdateUiState(
+                        isChecking = false,
+                        message = "Update-Prüfung fehlgeschlagen: ${result.message}",
+                        isError = true
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearAvailableUpdate() {
+        updateCheckState.update { it.copy(availableUpdate = null) }
+    }
+
+    fun dismissUpdateTag(tagName: String) {
+        viewModelScope.launch {
+            settingsDataStore.setDismissedUpdateTag(tagName)
+        }
+        clearAvailableUpdate()
     }
 
     fun exportBackup(destinationUri: Uri) {
@@ -122,5 +184,12 @@ class SettingsViewModel(
         val isBusy: Boolean = false,
         val message: String? = null,
         val isError: Boolean = false
+    )
+
+    private data class UpdateUiState(
+        val isChecking: Boolean = false,
+        val message: String? = null,
+        val isError: Boolean = false,
+        val availableUpdate: AppReleaseInfo? = null
     )
 }

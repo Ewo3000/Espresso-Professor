@@ -28,7 +28,7 @@ jobs:
       - name: Run unit tests & build Release APK
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon --console=plain
+          ./gradlew testDebugUnitTest assembleRelease -PciBuildNumber=${{ github.run_number }} --no-daemon --console=plain
 
       - name: Align and sign Release APK
         env:
@@ -55,7 +55,7 @@ jobs:
           "$BUILD_TOOLS/zipalign" -p -f 4 "$UNSIGNED_APK" "$ALIGNED_APK"
 
           if [ -n "${KEYSTORE_BASE64:-}" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > release.jks
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > release.jks
             "$BUILD_TOOLS/apksigner" sign \
               --ks release.jks \
               --ks-key-alias "$KEY_ALIAS" \

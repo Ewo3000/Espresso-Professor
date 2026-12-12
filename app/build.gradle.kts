@@ -12,11 +12,20 @@ android {
     buildToolsVersion = "35.0.0"
 
     defaultConfig {
+        val ciBuildNumber = providers.gradleProperty("ciBuildNumber")
+            .orElse(providers.environmentVariable("GITHUB_RUN_NUMBER"))
+            .orNull
+            ?.toIntOrNull()
+            ?.takeIf { it > 0 }
+            ?: 1
+
         applicationId = "com.espressoprofessor.app"
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = ciBuildNumber
+        versionName = "1.0.$ciBuildNumber"
+
+        buildConfigField("String", "GITHUB_REPO", "\"Ewo3000/Espresso-Professor\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,13 +77,13 @@ fun BeanEditorScreen(
     onSaved: (Long) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        val capturedUri = pendingCameraUri
+        val capturedUri = pendingCameraUriString?.let { runCatching { Uri.parse(it) }.getOrNull() }
         if (success && capturedUri != null) {
             viewModel.setSelectedImageUri(capturedUri)
         }
@@ -213,7 +214,7 @@ fun BeanEditorScreen(
                                 FilledTonalButton(
                                     onClick = {
                                         val uri = viewModel.createCameraUri()
-                                        pendingCameraUri = uri
+                                        pendingCameraUriString = uri.toString()
                                         takePictureLauncher.launch(uri)
                                     },
                                     shape = CircleShape,

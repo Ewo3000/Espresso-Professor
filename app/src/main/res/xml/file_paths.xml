@@ -3,6 +3,9 @@
     <cache-path
         name="camera_temp"
         path="camera_temp/" />
+    <cache-path
+        name="apk_updates"
+        path="apk_updates/" />
     <files-path
         name="bean_images"
         path="bean_images/" />

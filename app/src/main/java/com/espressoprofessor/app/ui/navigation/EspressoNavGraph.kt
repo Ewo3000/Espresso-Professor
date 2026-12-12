@@ -8,7 +8,12 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -23,8 +28,11 @@ import androidx.navigation.navArgument
 import com.espressoprofessor.app.data.preferences.AppSettings
 import com.espressoprofessor.app.di.AppContainer
 import com.espressoprofessor.app.di.simpleViewModelFactory
+import com.espressoprofessor.app.network.AppReleaseInfo
+import com.espressoprofessor.app.network.UpdateCheckResult
 import com.espressoprofessor.app.ui.components.FloatingBottomNavBar
 import com.espressoprofessor.app.ui.components.FloatingNavItem
+import com.espressoprofessor.app.ui.components.UpdateAvailableDialog
 import com.espressoprofessor.app.ui.screens.beandetail.BeanDetailScreen
 import com.espressoprofessor.app.ui.screens.beandetail.BeanDetailViewModel
 import com.espressoprofessor.app.ui.screens.beaneditor.BeanEditorScreen
@@ -37,6 +45,8 @@ import com.espressoprofessor.app.ui.screens.shotlog.ShotLogScreen
 import com.espressoprofessor.app.ui.screens.shotlog.ShotLogViewModel
 import com.espressoprofessor.app.ui.screens.vault.VaultScreen
 import com.espressoprofessor.app.ui.screens.vault.VaultViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 object NavRoutes {
     const val HOPPER = "hopper"
@@ -69,6 +79,7 @@ fun EspressoNavGraph(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val scope = rememberCoroutineScope()
 
     val selectedTab = TopLevelTab.entries.firstOrNull { tab ->
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
@@ -77,6 +88,24 @@ fun EspressoNavGraph(
     val appSettings by container.settingsDataStore.settings.collectAsStateWithLifecycle(
         initialValue = AppSettings()
     )
+
+    var startupAvailableRelease by remember { mutableStateOf<AppReleaseInfo?>(null) }
+
+    LaunchedEffect(Unit) {
+        container.appUpdateManager.clearOldDownloadedApks()
+        val initialSettings = container.settingsDataStore.settings.first()
+        if (initialSettings.autoUpdateCheckEnabled) {
+            when (val result = container.appUpdateManager.checkForUpdate()) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    if (result.release.tagName != initialSettings.dismissedUpdateTag) {
+                        startupAvailableRelease = result.release
+                    }
+                }
+                UpdateCheckResult.UpToDate,
+                is UpdateCheckResult.Error -> Unit
+            }
+        }
+    }
 
     val navItems = TopLevelTab.entries.map { tab ->
         FloatingNavItem(
@@ -152,12 +181,14 @@ fun EspressoNavGraph(
                     factory = simpleViewModelFactory {
                         SettingsViewModel(
                             settingsDataStore = container.settingsDataStore,
-                            backupManager = container.backupManager
+                            backupManager = container.backupManager,
+                            appUpdateManager = container.appUpdateManager
                         )
                     }
                 )
                 SettingsScreen(
                     viewModel = settingsViewModel,
+                    appUpdateManager = container.appUpdateManager,
                     contentPadding = scaffoldPadding
                 )
             }
@@ -233,5 +264,20 @@ fun EspressoNavGraph(
                 )
             }
         }
+    }
+
+    startupAvailableRelease?.let { release ->
+        UpdateAvailableDialog(
+            release = release,
+            appUpdateManager = container.appUpdateManager,
+            showSkipButton = true,
+            onDismiss = { startupAvailableRelease = null },
+            onSkipVersion = { tag ->
+                startupAvailableRelease = null
+                scope.launch {
+                    container.settingsDataStore.setDismissedUpdateTag(tag)
+                }
+            }
+        )
     }
 }

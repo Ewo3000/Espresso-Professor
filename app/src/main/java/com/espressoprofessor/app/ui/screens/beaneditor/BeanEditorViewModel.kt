@@ -147,23 +147,21 @@ class BeanEditorViewModel(
                 return@launch
             }
 
-            val imagePayload = imageStorageManager.readImageBytesForScan(
+            val imageResult = imageStorageManager.readImageBytesForScan(
                 sourceUri = if (state.removeImage) null else state.pendingImageUri,
                 existingRelativePath = if (state.removeImage) null else state.existingImagePath
             )
 
-            if (imagePayload == null) {
+            val (bytes, mimeType) = imageResult.getOrElse { err ->
                 _uiState.update {
                     it.copy(
                         isScanning = false,
-                        scanMessage = "Foto konnte für den Scan nicht geladen werden.",
+                        scanMessage = "Foto konnte für den Scan nicht geladen werden (${err.message ?: err::class.simpleName}).",
                         scanIsError = true
                     )
                 }
                 return@launch
             }
-
-            val (bytes, mimeType) = imagePayload
             when (val outcome = geminiLabelScanner.scanLabel(
                 imageBytes = bytes,
                 mimeType = mimeType,
