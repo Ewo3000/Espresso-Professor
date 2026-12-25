@@ -43,6 +43,7 @@ class BackupSerializationTest {
                     grindSize = 13,
                     temperature = 0,
                     doseGrams = 18.0,
+                    grindTimeSeconds = 14.0,
                     yieldGrams = 36.5,
                     brewTimeSeconds = 29,
                     tasteScore = 0,
@@ -63,6 +64,39 @@ class BackupSerializationTest {
         val decoded = json.decodeFromString<BackupPayload>(encoded)
 
         assertEquals(1, decoded.schemaVersion)
+        assertEquals(14.0, decoded.shots.first().grindTimeSeconds)
         assertEquals(payload, decoded)
+    }
+
+    @Test
+    fun `legacy backup without grindTimeSeconds decodes with null grindTimeSeconds`() {
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "exportedAt": 1797033000000,
+              "beans": [],
+              "shots": [
+                {
+                  "id": 10,
+                  "beanId": 1,
+                  "timestamp": 1797030000000,
+                  "basketType": "SINGLE",
+                  "innerBurr": 6,
+                  "grindSize": 13,
+                  "temperature": 0,
+                  "doseGrams": 9.5,
+                  "yieldGrams": 20.0,
+                  "brewTimeSeconds": 27,
+                  "tasteScore": 0,
+                  "recommendation": "",
+                  "isGodShot": false
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val decoded = json.decodeFromString<BackupPayload>(legacyJson)
+        assertEquals(1, decoded.shots.size)
+        assertEquals(null, decoded.shots.first().grindTimeSeconds)
     }
 }

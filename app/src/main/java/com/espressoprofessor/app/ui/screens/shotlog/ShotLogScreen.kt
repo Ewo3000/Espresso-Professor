@@ -22,10 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -33,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +44,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -53,26 +57,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.espressoprofessor.app.data.local.entity.BasketType
+import com.espressoprofessor.app.data.local.entity.Shot
 import com.espressoprofessor.app.domain.engine.DialInRuleEngine
 import com.espressoprofessor.app.domain.engine.FreshnessStatus
 import com.espressoprofessor.app.domain.engine.RecommendationCategory
 import com.espressoprofessor.app.domain.model.SavedShotFeedback
 import com.espressoprofessor.app.domain.model.formatBrewRatioGerman
+import com.espressoprofessor.app.domain.model.formatDoseSummaryGerman
 import com.espressoprofessor.app.domain.model.formatGramsGerman
+import com.espressoprofessor.app.domain.model.formatSecondsGerman
 import com.espressoprofessor.app.domain.model.formatTemperature
 import com.espressoprofessor.app.domain.model.tasteScoreLabel
 import com.espressoprofessor.app.ui.components.CompactStepperRow
 import com.espressoprofessor.app.ui.components.ExpressiveStepperCard
 import com.espressoprofessor.app.ui.components.SegmentedPillRow
+import com.espressoprofessor.app.ui.components.StepperButton
 import com.espressoprofessor.app.ui.components.TasteSliderCard
 import com.espressoprofessor.app.ui.theme.BalancedSage
 import com.espressoprofessor.app.ui.theme.BitterTerracotta
 import com.espressoprofessor.app.ui.theme.KpiHeroNumberStyle
 import com.espressoprofessor.app.ui.theme.KpiRatioStyle
+import com.espressoprofessor.app.ui.theme.KpiStepperNumberStyle
 import com.espressoprofessor.app.ui.theme.SourAmber
 import com.espressoprofessor.app.ui.theme.WarningAmber
 import java.util.Locale
@@ -220,6 +230,7 @@ fun ShotLogScreen(
             LiveRecipeSummaryCard(
                 grindSize = uiState.grindSize,
                 doseGrams = uiState.doseGrams,
+                grindTimeSeconds = uiState.grindTimeSeconds,
                 yieldGrams = uiState.yieldGrams,
                 brewTimeSeconds = uiState.brewTimeSeconds,
                 brewRatio = uiState.brewRatio
@@ -247,7 +258,7 @@ fun ShotLogScreen(
                 )
             }
 
-            // 4 Large Ergonomic Haptic Steppers (Zero-Keyboard)
+            // Large Ergonomic Haptic Steppers (Zero-Keyboard)
             ExpressiveStepperCard(
                 label = "Mahlgrad (Äußeres Mahlwerk)",
                 valueText = "${uiState.grindSize}",
@@ -260,7 +271,7 @@ fun ShotLogScreen(
             )
 
             ExpressiveStepperCard(
-                label = "Dosis",
+                label = "Dosis (Gewicht)",
                 valueText = formatGramsGerman(uiState.doseGrams),
                 canDecrement = uiState.doseGrams > 7.0,
                 canIncrement = uiState.doseGrams < 28.0,
@@ -270,6 +281,14 @@ fun ShotLogScreen(
                 onIncrement = { viewModel.adjustDose(0.1) },
                 onLongDecrement = { viewModel.adjustDose(-0.5) },
                 onLongIncrement = { viewModel.adjustDose(0.5) }
+            )
+
+            GrindTimeStepperCard(
+                grindTimeSeconds = uiState.grindTimeSeconds,
+                baselineGrindTimeSeconds = baseline?.grindTimeSeconds,
+                onToggleEnabled = viewModel::setGrindTimeEnabled,
+                onAdjust = viewModel::adjustGrindTime,
+                onSelectPreset = viewModel::setGrindTimeSeconds
             )
 
             ExpressiveStepperCard(
@@ -416,9 +435,174 @@ fun ShotLogScreen(
 }
 
 @Composable
+private fun GrindTimeStepperCard(
+    grindTimeSeconds: Double?,
+    baselineGrindTimeSeconds: Double?,
+    onToggleEnabled: (Boolean) -> Unit,
+    onAdjust: (Double) -> Unit,
+    onSelectPreset: (Double) -> Unit
+) {
+    val view = LocalView.current
+    val isEnabled = grindTimeSeconds != null
+    val deltaText = if (grindTimeSeconds != null && baselineGrindTimeSeconds != null) {
+        formatDoubleDelta(grindTimeSeconds - baselineGrindTimeSeconds, suffix = " s")
+    } else {
+        null
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "MAHLZEIT (BARISTA PRO)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (deltaText != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = deltaText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                Switch(
+                    checked = isEnabled,
+                    onCheckedChange = { checked ->
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onToggleEnabled(checked)
+                    }
+                )
+            }
+
+            if (grindTimeSeconds != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    StepperButton(
+                        icon = Icons.Rounded.Remove,
+                        contentDescription = "Mahlzeit verringern",
+                        enabled = grindTimeSeconds > Shot.MIN_GRIND_TIME_SECONDS,
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onAdjust(-0.5)
+                        },
+                        onLongClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            onAdjust(-1.0)
+                        }
+                    )
+
+                    Text(
+                        text = formatSecondsGerman(grindTimeSeconds),
+                        style = KpiStepperNumberStyle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 6.dp)
+                    )
+
+                    StepperButton(
+                        icon = Icons.Rounded.Add,
+                        contentDescription = "Mahlzeit erhöhen",
+                        enabled = grindTimeSeconds < Shot.MAX_GRIND_TIME_SECONDS,
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onAdjust(0.5)
+                        },
+                        onLongClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            onAdjust(1.0)
+                        }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = abs(grindTimeSeconds - Shot.DEFAULT_SINGLE_GRIND_TIME_SECONDS) < 0.05,
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                onSelectPreset(Shot.DEFAULT_SINGLE_GRIND_TIME_SECONDS)
+                            },
+                            label = {
+                                Text(
+                                    text = "Single · 7,5 s",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            shape = CircleShape
+                        )
+                        FilterChip(
+                            selected = abs(grindTimeSeconds - Shot.DEFAULT_DOUBLE_GRIND_TIME_SECONDS) < 0.05,
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                onSelectPreset(Shot.DEFAULT_DOUBLE_GRIND_TIME_SECONDS)
+                            },
+                            label = {
+                                Text(
+                                    text = "Double · 14,0 s",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            shape = CircleShape
+                        )
+                    }
+                    Text(
+                        text = "0,5 s · Halten 1 s",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    )
+                }
+            } else {
+                Text(
+                    text = "Optional zusätzlich zum Gewicht · z. B. 7,5 s (Single) bis 14,0 s (Double)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun LiveRecipeSummaryCard(
     grindSize: Int,
     doseGrams: Double,
+    grindTimeSeconds: Double?,
     yieldGrams: Double,
     brewTimeSeconds: Int,
     brewRatio: Double
@@ -462,17 +646,27 @@ private fun LiveRecipeSummaryCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                SummaryKpiItem("Mahlgrad", "$grindSize", Modifier.weight(1f))
-                SummaryKpiItem("Dosis", formatGramsGerman(doseGrams), Modifier.weight(1f))
-                SummaryKpiItem("Yield", formatGramsGerman(yieldGrams), Modifier.weight(1f))
-                SummaryKpiItem("Zeit", "${brewTimeSeconds} s", Modifier.weight(1f))
+                SummaryKpiItem("Mahlgrad", "$grindSize", modifier = Modifier.weight(1f))
+                SummaryKpiItem(
+                    label = "Dosis",
+                    value = formatGramsGerman(doseGrams),
+                    subValue = grindTimeSeconds?.let(::formatSecondsGerman),
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryKpiItem("Yield", formatGramsGerman(yieldGrams), modifier = Modifier.weight(1f))
+                SummaryKpiItem("Zeit", "${brewTimeSeconds} s", modifier = Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun SummaryKpiItem(label: String, value: String, modifier: Modifier = Modifier) {
+private fun SummaryKpiItem(
+    label: String,
+    value: String,
+    subValue: String? = null,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -488,6 +682,14 @@ private fun SummaryKpiItem(label: String, value: String, modifier: Modifier = Mo
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
+        if (subValue != null) {
+            Text(
+                text = subValue,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -530,7 +732,7 @@ private fun SavedShotResultSheetContent(
             color = MaterialTheme.colorScheme.surfaceContainer
         ) {
             Text(
-                text = "MG ${shot.grindSize} (IB ${shot.innerBurr}) · ${shot.basketType.labelDe} · ${formatTemperature(shot.temperature)} · ${formatGramsGerman(shot.doseGrams)} → ${formatGramsGerman(shot.yieldGrams)} (${formatBrewRatioGerman(result.brewRatio)}) · ${shot.brewTimeSeconds} s · ${tasteScoreLabel(shot.tasteScore)}",
+                text = "MG ${shot.grindSize} (IB ${shot.innerBurr}) · ${shot.basketType.labelDe} · ${formatTemperature(shot.temperature)} · ${formatDoseSummaryGerman(shot.doseGrams, shot.grindTimeSeconds)} → ${formatGramsGerman(shot.yieldGrams)} (${formatBrewRatioGerman(result.brewRatio)}) · ${shot.brewTimeSeconds} s · ${tasteScoreLabel(shot.tasteScore)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
@@ -672,8 +874,8 @@ private fun formatIntDelta(delta: Int, suffix: String = ""): String? {
     return "$sign$delta$suffix"
 }
 
-private fun formatDoubleDelta(delta: Double): String? {
+private fun formatDoubleDelta(delta: Double, suffix: String = " g"): String? {
     if (abs(delta) < 0.05) return null
     val sign = if (delta > 0) "+" else "-"
-    return "$sign${String.format(Locale.GERMANY, "%.1f", abs(delta))} g"
+    return "$sign${String.format(Locale.GERMANY, "%.1f", abs(delta))}$suffix"
 }

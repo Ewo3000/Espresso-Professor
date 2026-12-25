@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.espressoprofessor.app.data.local.entity.BasketType
 import com.espressoprofessor.app.data.local.entity.Bean
+import com.espressoprofessor.app.data.local.entity.Shot
 import com.espressoprofessor.app.data.repository.EspressoRepository
 import com.espressoprofessor.app.domain.engine.DialInRuleEngine
 import com.espressoprofessor.app.domain.model.SavedShotFeedback
@@ -25,6 +26,7 @@ data class ShotLogUiState(
     val grindSize: Int = 14,
     val temperature: Int = 0,
     val doseGrams: Double = 18.0,
+    val grindTimeSeconds: Double? = null,
     val yieldGrams: Double = 36.0,
     val brewTimeSeconds: Int = 28,
     val tasteScore: Int = 0,
@@ -65,6 +67,7 @@ class ShotLogViewModel(
                 grindSize = baseline.grindSize,
                 temperature = baseline.temperature,
                 doseGrams = roundOneDecimal(baseline.doseGrams),
+                grindTimeSeconds = baseline.grindTimeSeconds?.let(::roundOneDecimal),
                 yieldGrams = roundOneDecimal(baseline.yieldGrams),
                 brewTimeSeconds = baseline.brewTimeSeconds,
                 tasteScore = 0,
@@ -118,6 +121,40 @@ class ShotLogViewModel(
         }
     }
 
+    fun setGrindTimeEnabled(enabled: Boolean) {
+        _uiState.update { state ->
+            if (enabled) {
+                state.copy(
+                    grindTimeSeconds = state.grindTimeSeconds ?: defaultGrindTimeFor(state.basketType)
+                )
+            } else {
+                state.copy(grindTimeSeconds = null)
+            }
+        }
+    }
+
+    fun setGrindTimeSeconds(seconds: Double) {
+        _uiState.update { state ->
+            val next = roundOneDecimal(
+                seconds.coerceIn(Shot.MIN_GRIND_TIME_SECONDS, Shot.MAX_GRIND_TIME_SECONDS)
+            )
+            state.copy(grindTimeSeconds = next)
+        }
+    }
+
+    fun adjustGrindTime(deltaSeconds: Double) {
+        _uiState.update { state ->
+            val base = state.grindTimeSeconds ?: defaultGrindTimeFor(state.basketType)
+            val next = roundOneDecimal(
+                (base + deltaSeconds).coerceIn(
+                    Shot.MIN_GRIND_TIME_SECONDS,
+                    Shot.MAX_GRIND_TIME_SECONDS
+                )
+            )
+            state.copy(grindTimeSeconds = next)
+        }
+    }
+
     fun adjustYield(deltaGrams: Double) {
         _uiState.update { state ->
             val next = roundOneDecimal((state.yieldGrams + deltaGrams).coerceIn(10.0, 90.0))
@@ -152,6 +189,7 @@ class ShotLogViewModel(
                 grindSize = current.grindSize,
                 temperature = current.temperature,
                 doseGrams = current.doseGrams,
+                grindTimeSeconds = current.grindTimeSeconds,
                 yieldGrams = current.yieldGrams,
                 brewTimeSeconds = current.brewTimeSeconds,
                 tasteScore = current.tasteScore,
@@ -178,6 +216,11 @@ class ShotLogViewModel(
     fun prepareNextShotAfterSave() {
         _uiState.update { it.copy(savedFeedback = null, isSavedAsGodShot = false) }
         loadBaseline()
+    }
+
+    private fun defaultGrindTimeFor(basketType: BasketType): Double = when (basketType) {
+        BasketType.SINGLE -> Shot.DEFAULT_SINGLE_GRIND_TIME_SECONDS
+        BasketType.DOUBLE -> Shot.DEFAULT_DOUBLE_GRIND_TIME_SECONDS
     }
 
     private fun roundOneDecimal(value: Double): Double =

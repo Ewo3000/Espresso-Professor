@@ -57,6 +57,7 @@ import com.espressoprofessor.app.domain.model.calculateBrewRatio
 import com.espressoprofessor.app.domain.model.formatBrewRatioGerman
 import com.espressoprofessor.app.domain.model.formatDaysOffRoastGerman
 import com.espressoprofessor.app.domain.model.formatGramsGerman
+import com.espressoprofessor.app.domain.model.formatSecondsGerman
 import com.espressoprofessor.app.domain.model.formatTemperature
 import com.espressoprofessor.app.ui.components.BeanAvatar
 import com.espressoprofessor.app.ui.theme.KpiHeroNumberStyle
@@ -256,6 +257,7 @@ private fun ActiveHopperHeroCard(
     val temp = recipe?.temperature ?: 0
     val basketLabel = recipe?.basketType?.labelDe ?: "Double"
     val dose = recipe?.doseGrams ?: 18.0
+    val grindTimeSeconds = recipe?.grindTimeSeconds
     val yieldGrams = recipe?.yieldGrams ?: 36.0
     val brewTime = recipe?.brewTimeSeconds ?: 28
     val ratio = calculateBrewRatio(dose, yieldGrams)
@@ -447,7 +449,11 @@ private fun ActiveHopperHeroCard(
                     HeroMetricColumn(
                         label = "Dosis",
                         value = formatGramsGerman(dose).removeSuffix(" g"),
-                        sub = "g",
+                        sub = if (grindTimeSeconds != null) {
+                            "g · ${formatSecondsGerman(grindTimeSeconds)}"
+                        } else {
+                            "g"
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     HeroMetricColumn(

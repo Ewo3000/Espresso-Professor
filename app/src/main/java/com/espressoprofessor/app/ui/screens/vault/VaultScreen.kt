@@ -48,6 +48,7 @@ import com.espressoprofessor.app.data.local.entity.BeanStatus
 import com.espressoprofessor.app.data.storage.ImageStorageManager
 import com.espressoprofessor.app.domain.model.BeanWithSummary
 import com.espressoprofessor.app.domain.model.formatDaysOffRoastGerman
+import com.espressoprofessor.app.domain.model.formatDoseSummaryGerman
 import com.espressoprofessor.app.domain.model.formatGramsGerman
 import com.espressoprofessor.app.ui.components.BeanAvatar
 import com.espressoprofessor.app.ui.components.ReactivateBeanDialog
@@ -311,7 +312,7 @@ private fun VaultBeanCard(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "God Shot: MG ${gs.grindSize} · ${formatGramsGerman(gs.doseGrams)} → ${formatGramsGerman(gs.yieldGrams)}",
+                                    text = "God Shot: MG ${gs.grindSize} · ${formatDoseSummaryGerman(gs.doseGrams, gs.grindTimeSeconds)} → ${formatGramsGerman(gs.yieldGrams)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )

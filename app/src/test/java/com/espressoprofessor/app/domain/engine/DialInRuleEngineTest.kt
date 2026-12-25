@@ -2,7 +2,9 @@ package com.espressoprofessor.app.domain.engine
 
 import com.espressoprofessor.app.domain.model.calculateBrewRatio
 import com.espressoprofessor.app.domain.model.formatBrewRatioGerman
+import com.espressoprofessor.app.domain.model.formatDoseSummaryGerman
 import com.espressoprofessor.app.domain.model.formatGramsGerman
+import com.espressoprofessor.app.domain.model.formatSecondsGerman
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -309,5 +311,14 @@ class DialInRuleEngineTest {
 
         assertEquals(0.0, calculateBrewRatio(0.0, 36.0), 0.0001)
         assertEquals("1 : 0,0", formatBrewRatioGerman(0.0))
+    }
+
+    @Test
+    fun `grind time formatting and combined dose summary work for single double and null`() {
+        assertEquals("7,5 s", formatSecondsGerman(7.5))
+        assertEquals("14,0 s", formatSecondsGerman(14.0))
+        assertEquals("18,0 g (14,0 s)", formatDoseSummaryGerman(18.0, 14.0))
+        assertEquals("9,5 g (7,5 s)", formatDoseSummaryGerman(9.5, 7.5))
+        assertEquals("18,0 g", formatDoseSummaryGerman(18.0, null))
     }
 }

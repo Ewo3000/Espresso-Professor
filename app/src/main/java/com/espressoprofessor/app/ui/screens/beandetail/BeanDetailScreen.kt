@@ -59,6 +59,7 @@ import com.espressoprofessor.app.domain.engine.FreshnessStatus
 import com.espressoprofessor.app.domain.model.formatBrewRatioGerman
 import com.espressoprofessor.app.domain.model.formatDaysOffRoastGerman
 import com.espressoprofessor.app.domain.model.formatGermanDate
+import com.espressoprofessor.app.domain.model.formatDoseSummaryGerman
 import com.espressoprofessor.app.domain.model.formatGramsGerman
 import com.espressoprofessor.app.domain.model.formatShotTimestampGerman
 import com.espressoprofessor.app.domain.model.formatTemperature
@@ -389,7 +390,7 @@ fun BeanDetailScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "${formatGramsGerman(gs.doseGrams)} → ${formatGramsGerman(gs.yieldGrams)} (${formatBrewRatioGerman(gs.brewRatio)}) in ${gs.brewTimeSeconds} s",
+                                text = "${formatDoseSummaryGerman(gs.doseGrams, gs.grindTimeSeconds)} → ${formatGramsGerman(gs.yieldGrams)} (${formatBrewRatioGerman(gs.brewRatio)}) in ${gs.brewTimeSeconds} s",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 fontWeight = FontWeight.Bold
@@ -601,7 +602,7 @@ private fun ShotHistoryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "MG ${shot.grindSize} · ${formatGramsGerman(shot.doseGrams)} → ${formatGramsGerman(shot.yieldGrams)} (${formatBrewRatioGerman(shot.brewRatio)}) · ${shot.brewTimeSeconds} s",
+                    text = "MG ${shot.grindSize} · ${formatDoseSummaryGerman(shot.doseGrams, shot.grindTimeSeconds)} → ${formatGramsGerman(shot.yieldGrams)} (${formatBrewRatioGerman(shot.brewRatio)}) · ${shot.brewTimeSeconds} s",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)

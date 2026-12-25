@@ -216,7 +216,7 @@ fun CompactStepperRow(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun StepperButton(
+internal fun StepperButton(
     icon: ImageVector,
     contentDescription: String,
     enabled: Boolean,

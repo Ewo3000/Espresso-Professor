@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.espressoprofessor.app.domain.model.BeanWithSummary
 import com.espressoprofessor.app.domain.model.formatGermanDate
+import com.espressoprofessor.app.domain.model.formatDoseSummaryGerman
 import com.espressoprofessor.app.domain.model.formatGramsGerman
 import com.espressoprofessor.app.domain.model.formatTemperature
 import java.time.Instant
@@ -102,7 +103,7 @@ fun ReactivateBeanDialog(
                                 )
                             }
                             Text(
-                                text = "IB ${gs.innerBurr} · MG ${gs.grindSize} · Temp ${formatTemperature(gs.temperature)} · ${gs.basketType.labelDe} · ${formatGramsGerman(gs.doseGrams)} → ${formatGramsGerman(gs.yieldGrams)} (${gs.brewTimeSeconds} s)",
+                                text = "IB ${gs.innerBurr} · MG ${gs.grindSize} · Temp ${formatTemperature(gs.temperature)} · ${gs.basketType.labelDe} · ${formatDoseSummaryGerman(gs.doseGrams, gs.grindTimeSeconds)} → ${formatGramsGerman(gs.yieldGrams)} (${gs.brewTimeSeconds} s)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )

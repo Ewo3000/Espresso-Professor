@@ -22,6 +22,20 @@ fun formatGramsGerman(grams: Double): String {
     return String.format(Locale.GERMANY, "%.1f g", safeGrams)
 }
 
+fun formatSecondsGerman(seconds: Double): String {
+    val safeSeconds = if (seconds.isFinite() && seconds >= 0.0) seconds else 0.0
+    return String.format(Locale.GERMANY, "%.1f s", safeSeconds)
+}
+
+fun formatDoseSummaryGerman(doseGrams: Double, grindTimeSeconds: Double?): String {
+    val gramsText = formatGramsGerman(doseGrams)
+    return if (grindTimeSeconds != null && grindTimeSeconds.isFinite() && grindTimeSeconds > 0.0) {
+        "$gramsText (${formatSecondsGerman(grindTimeSeconds)})"
+    } else {
+        gramsText
+    }
+}
+
 fun formatTemperature(temp: Int): String = when {
     temp > 0 -> "+$temp"
     else -> temp.toString()

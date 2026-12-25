@@ -37,6 +37,7 @@ data class ShotBaseline(
     val grindSize: Int,
     val temperature: Int,
     val doseGrams: Double,
+    val grindTimeSeconds: Double? = null,
     val yieldGrams: Double,
     val brewTimeSeconds: Int,
     val source: BaselineSource

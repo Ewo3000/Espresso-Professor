@@ -79,6 +79,7 @@ class BackupManager(
                     grindSize = shot.grindSize,
                     temperature = shot.temperature,
                     doseGrams = shot.doseGrams,
+                    grindTimeSeconds = shot.grindTimeSeconds,
                     yieldGrams = shot.yieldGrams,
                     brewTimeSeconds = shot.brewTimeSeconds,
                     tasteScore = shot.tasteScore,
@@ -272,6 +273,9 @@ class BackupManager(
                             DialInRuleEngine.MAX_TEMPERATURE
                         ),
                         doseGrams = dto.doseGrams.coerceAtLeast(1.0),
+                        grindTimeSeconds = dto.grindTimeSeconds
+                            ?.takeIf { it.isFinite() && it > 0.0 }
+                            ?.coerceIn(Shot.MIN_GRIND_TIME_SECONDS, Shot.MAX_GRIND_TIME_SECONDS),
                         yieldGrams = dto.yieldGrams.coerceAtLeast(1.0),
                         brewTimeSeconds = dto.brewTimeSeconds.coerceAtLeast(1),
                         tasteScore = dto.tasteScore.coerceIn(-5, 5),

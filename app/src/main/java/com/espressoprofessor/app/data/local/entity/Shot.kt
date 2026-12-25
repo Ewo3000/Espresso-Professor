@@ -34,6 +34,7 @@ data class Shot(
     val grindSize: Int = 14,
     val temperature: Int = 0,
     val doseGrams: Double = 18.0,
+    val grindTimeSeconds: Double? = null,
     val yieldGrams: Double = 36.0,
     val brewTimeSeconds: Int = 28,
     val tasteScore: Int = 0,
@@ -47,4 +48,11 @@ data class Shot(
 
     fun daysOffRoast(roastDate: LocalDate?): Int? =
         calculateDaysOffRoast(roastDate, timestamp)
+
+    companion object {
+        const val MIN_GRIND_TIME_SECONDS = 3.0
+        const val MAX_GRIND_TIME_SECONDS = 30.0
+        const val DEFAULT_SINGLE_GRIND_TIME_SECONDS = 7.5
+        const val DEFAULT_DOUBLE_GRIND_TIME_SECONDS = 14.0
+    }
 }

@@ -182,6 +182,7 @@ class EspressoRepository(
                     grindSize = godShot.grindSize,
                     temperature = godShot.temperature,
                     doseGrams = godShot.doseGrams,
+                    grindTimeSeconds = godShot.grindTimeSeconds,
                     yieldGrams = godShot.yieldGrams,
                     brewTimeSeconds = godShot.brewTimeSeconds,
                     source = BaselineSource.REACTIVATED_GOD_SHOT
@@ -195,6 +196,7 @@ class EspressoRepository(
                     grindSize = latestShot.grindSize,
                     temperature = latestShot.temperature,
                     doseGrams = latestShot.doseGrams,
+                    grindTimeSeconds = latestShot.grindTimeSeconds,
                     yieldGrams = latestShot.yieldGrams,
                     brewTimeSeconds = latestShot.brewTimeSeconds,
                     source = BaselineSource.LAST_SHOT
@@ -208,6 +210,7 @@ class EspressoRepository(
                     grindSize = godShot.grindSize,
                     temperature = godShot.temperature,
                     doseGrams = godShot.doseGrams,
+                    grindTimeSeconds = godShot.grindTimeSeconds,
                     yieldGrams = godShot.yieldGrams,
                     brewTimeSeconds = godShot.brewTimeSeconds,
                     source = BaselineSource.GOD_SHOT
@@ -221,6 +224,7 @@ class EspressoRepository(
                     grindSize = 14,
                     temperature = 0,
                     doseGrams = 18.0,
+                    grindTimeSeconds = null,
                     yieldGrams = 36.0,
                     brewTimeSeconds = 28,
                     source = BaselineSource.DEFAULT_BARISTA_PRO
@@ -236,6 +240,7 @@ class EspressoRepository(
         grindSize: Int,
         temperature: Int,
         doseGrams: Double,
+        grindTimeSeconds: Double? = null,
         yieldGrams: Double,
         brewTimeSeconds: Int,
         tasteScore: Int,
@@ -258,6 +263,10 @@ class EspressoRepository(
             )
         )
 
+        val sanitizedGrindTime = grindTimeSeconds
+            ?.takeIf { it.isFinite() && it > 0.0 }
+            ?.coerceIn(Shot.MIN_GRIND_TIME_SECONDS, Shot.MAX_GRIND_TIME_SECONDS)
+
         val shotToInsert = Shot(
             beanId = beanId,
             timestamp = now,
@@ -275,6 +284,7 @@ class EspressoRepository(
                 DialInRuleEngine.MAX_TEMPERATURE
             ),
             doseGrams = doseGrams,
+            grindTimeSeconds = sanitizedGrindTime,
             yieldGrams = yieldGrams,
             brewTimeSeconds = brewTimeSeconds.coerceAtLeast(1),
             tasteScore = tasteScore.coerceIn(-5, 5),
